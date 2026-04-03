@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where python:*)",
+      "Bash(where python3:*)",
+      "Bash(where py:*)",
+      "Read(//usr/**)",
+      "Read(//usr/local/**)",
+      "Read(//c/Users/rvt_f/AppData/Local/Programs/**)",
+      "Bash(ls \"/c/Python*\")",
+      "Read(//c/Program Files/**)",
+      "Read(//c/Users/rvt_f/**)",
+      "Bash(/c/Users/rvt_f/AppData/Local/Microsoft/WindowsApps/python.exe:*)",
+      "Bash(node:*)",
+      "Bash(cd /tmp)",
+      "Bash(npm list:*)",
+      "Bash(npm install:*)",
+      "Bash(java -version)",
+      "Bash(mvn -version)",
+      "Bash(mvn clean:*)",
+      "Bash(mvn spring-boot:run)",
+      "Bash(echo \"PID: $!\")",
+      "Bash(curl:*)",
+      "Bash(pkill -f \"baia-aquarios\")",
+      "Bash(mvn package:*)",
+      "Bash(taskkill //F //IM java.exe)",
+      "Bash(pkill -9 java)"
+    ]
+  }
+}

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Especificação BDD — Baia Aquarios</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            font-size: 14px;
+            color: #333;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+            background: #fafafa;
+        }
+        h1 { color: #003366; border-bottom: 3px solid #00A896; padding-bottom: .5rem; }
+        h2 { color: #0066CC; border-left: 4px solid #00A896; padding-left: .6rem; margin-top: 2.5rem; }
+        h3 { color: #003366; margin-top: 1.5rem; font-size: 1rem; }
+
+        /* Cenário */
+        .scenario {
+            background: #fff;
+            border: 1px solid #dce3eb;
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+            margin: 1rem 0;
+            box-shadow: 0 2px 6px rgba(0,0,0,.04);
+        }
+        .scenario-title {
+            font-weight: 700;
+            font-size: .95rem;
+            color: #003366;
+            margin-bottom: .75rem;
+        }
+        .given  { color: #6f42c1; font-weight: 600; }
+        .when   { color: #0066CC; font-weight: 600; }
+        .then   { color: #28a745; font-weight: 600; }
+        .and    { color: #888;    font-weight: 600; }
+        .step   { margin: .3rem 0 .3rem 1rem; line-height: 1.6; }
+
+        /* Tabelas de exemplo */
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: .75rem 0;
+            font-size: .875rem;
+        }
+        th {
+            background: #003366;
+            color: white;
+            padding: .5rem .75rem;
+            text-align: left;
+        }
+        td {
+            border: 1px solid #dce3eb;
+            padding: .45rem .75rem;
+        }
+        tr:nth-child(even) td { background: #f4f7fb; }
+
+        /* Valores inline destacados */
+        code {
+            background: #eef3fb;
+            border: 1px solid #ccd9ef;
+            border-radius: 4px;
+            padding: .1rem .4rem;
+            font-size: .85rem;
+            color: #003366;
+        }
+
+        /* Resultado esperado */
+        .expected    { color: #28a745; font-weight: 600; }
+        .not-expected { color: #dc3545; font-weight: 600; }
+
+        /* Regra de negócio */
+        .rule {
+            background: #fff8e1;
+            border-left: 4px solid #ffc107;
+            border-radius: 0 8px 8px 0;
+            padding: .75rem 1rem;
+            margin: .5rem 0;
+            font-size: .875rem;
+        }
+
+        /* Índice */
+        .toc { background: #eef3fb; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 2rem; }
+        .toc a { color: #0066CC; text-decoration: none; display: block; line-height: 1.8; }
+        .toc a:hover { text-decoration: underline; }
+
+        footer {
+            margin-top: 3rem;
+            border-top: 1px solid #dce3eb;
+            padding-top: 1rem;
+            color: #888;
+            font-size: .8rem;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Especificação BDD — Sistema de Monitoramento de Preços<br>
+    <small style="font-size:.55em;color:#0066CC;">Baia Aquarios · Salvador, BA</small>
+</h1>
+
+<p>Este documento descreve o comportamento esperado do sistema utilizando
+   linguagem BDD (<em>Behavior-Driven Development</em>) com cenários estruturados em
+   <strong>Dado / Quando / Então</strong> e tabelas de exemplos, no estilo
+   <a href="https://concordion.org" target="_blank">Concordion</a>.</p>
+
+<div class="toc">
+    <strong>Índice</strong>
+    <a href="#importacao">1. Importação de Produtos via Excel</a>
+    <a href="#atualizacao">2. Atualização de Preços dos Concorrentes</a>
+    <a href="#status">3. Cálculo de Status de Competitividade</a>
+    <a href="#media">4. Cálculo de Preço Médio</a>
+    <a href="#dashboard">5. Dashboard e KPIs</a>
+    <a href="#comparativo">6. Página de Comparativo por Concorrente</a>
+    <a href="#ficha">7. Ficha de Detalhes do Produto</a>
+    <a href="#autenticacao">8. Autenticação e Segurança</a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="importacao">1. Importação de Produtos via Excel</h2>
+
+<div class="rule">
+    Regra: O arquivo deve estar no formato <code>.xlsx</code> com colunas B–D (grupo 1)
+    e F–H (grupo 2). Linhas sem valor numérico são interpretadas como cabeçalho de categoria.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 1.1 — Importação bem-sucedida de novos produtos</div>
+    <p class="step"><span class="given">Dado</span> que o usuário está autenticado como <code>admin</code></p>
+    <p class="step"><span class="and">  E  </span> possui um arquivo <code>produtos.xlsx</code> no formato correto</p>
+    <p class="step"><span class="when">Quando</span> faz upload do arquivo pela interface</p>
+    <p class="step"><span class="then">Então</span> o sistema exibe a mensagem de confirmação:</p>
+    <p class="step"><span class="and">  E  </span> os produtos aparecem na tabela de catálogo</p>
+
+    <table>
+        <tr><th>Arquivo Excel</th><th>Novos produtos</th><th>Atualizados</th><th>Resultado</th></tr>
+        <tr><td>produtos_valido.xlsx (50 linhas)</td><td>48</td><td>0</td><td class="expected">✔ Importação concluída: 48 novos produtos, 0 atualizados</td></tr>
+        <tr><td>produtos_valido.xlsx (reimport)</td><td>0</td><td>48</td><td class="expected">✔ Importação concluída: 0 novos produtos, 48 atualizados</td></tr>
+        <tr><td>arquivo_vazio.xlsx</td><td>0</td><td>0</td><td class="expected">✔ Importação concluída: 0 novos produtos, 0 atualizados</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 1.2 — Upload de arquivo inválido</div>
+    <p class="step"><span class="given">Dado</span> que o usuário tenta enviar um arquivo que <strong>não</strong> é <code>.xlsx</code></p>
+    <p class="step"><span class="when">Quando</span> clica em "Importar"</p>
+    <p class="step"><span class="then">Então</span> o sistema exibe uma mensagem de erro</p>
+    <p class="step"><span class="and">  E  </span> nenhum produto é alterado no banco de dados</p>
+
+    <table>
+        <tr><th>Arquivo</th><th>Resultado esperado</th></tr>
+        <tr><td>(nenhum selecionado)</td><td class="not-expected">✘ Selecione um arquivo Excel (.xlsx)</td></tr>
+        <tr><td>produtos.csv</td><td class="not-expected">✘ Erro ao importar: formato inválido</td></tr>
+    </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="atualizacao">2. Atualização de Preços dos Concorrentes</h2>
+
+<div class="rule">
+    Regra: A atualização de preços executa em thread de background para não bloquear a interface.
+    O progresso é exibido em tempo real por polling a cada 1,5 s no endpoint <code>/api/update-status</code>.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 2.1 — Atualizar todos os produtos</div>
+    <p class="step"><span class="given">Dado</span> que existem <code>N</code> produtos cadastrados no sistema</p>
+    <p class="step"><span class="when">Quando</span> o usuário clica em "Atualizar Todos os Preços"</p>
+    <p class="step"><span class="then">Então</span> o sistema inicia a atualização em background</p>
+    <p class="step"><span class="and">  E  </span> exibe uma barra de progresso com <code>0 / N</code></p>
+    <p class="step"><span class="and">  E  </span> ao concluir, recarrega a página exibindo os novos preços</p>
+
+    <table>
+        <tr><th>Endpoint</th><th>Campo</th><th>Tipo</th><th>Descrição</th></tr>
+        <tr><td><code>GET /api/update-status</code></td><td>running</td><td>boolean</td><td>Se a atualização está em andamento</td></tr>
+        <tr><td></td><td>total</td><td>int</td><td>Total de produtos a atualizar</td></tr>
+        <tr><td></td><td>completed</td><td>int</td><td>Produtos já processados</td></tr>
+        <tr><td></td><td>percent</td><td>int</td><td>Percentual de conclusão (0–100)</td></tr>
+        <tr><td></td><td>currentProduct</td><td>string</td><td>Nome do produto sendo atualizado</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 2.2 — Atualizar um único produto</div>
+    <p class="step"><span class="given">Dado</span> que o usuário está na página de catálogo</p>
+    <p class="step"><span class="when">Quando</span> clica no botão <code>↻</code> na linha de um produto específico</p>
+    <p class="step"><span class="then">Então</span> o sistema busca preços apenas para aquele produto</p>
+    <p class="step"><span class="and">  E  </span> a linha do produto exibe um spinner enquanto busca</p>
+    <p class="step"><span class="and">  E  </span> ao concluir, redireciona de volta ao catálogo com mensagem de sucesso</p>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 2.3 — Atualização automática agendada</div>
+    <p class="step"><span class="given">Dado</span> que a propriedade <code>app.scraper.schedule-cron=0 0 6 * * *</code> está configurada</p>
+    <p class="step"><span class="when">Quando</span> o relógio marca <strong>06:00</strong></p>
+    <p class="step"><span class="then">Então</span> o sistema inicia automaticamente a atualização de todos os produtos</p>
+    <p class="step"><span class="and">  E  </span> registra o evento no log da aplicação</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="status">3. Cálculo de Status de Competitividade</h2>
+
+<div class="rule">
+    Regra: O status é calculado comparando <strong>nosso preço</strong> com o
+    <strong>menor preço</strong> encontrado entre todos os concorrentes.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 3.1 — Tabela de status por faixa de preço</div>
+
+    <table>
+        <tr>
+            <th>Nosso Preço (R$)</th>
+            <th>Menor Concorrente (R$)</th>
+            <th>Diferença</th>
+            <th>Status esperado</th>
+        </tr>
+        <tr><td>45,00</td><td>50,00</td><td>-10%</td><td class="expected">COMPETITIVO</td></tr>
+        <tr><td>50,00</td><td>50,00</td><td>0%</td>  <td class="expected">IGUAL</td></tr>
+        <tr><td>52,00</td><td>50,00</td><td>+4%</td> <td class="expected">ATENCAO</td></tr>
+        <tr><td>53,00</td><td>50,00</td><td>+6%</td> <td class="expected">ALTO</td></tr>
+        <tr><td>(não definido)</td><td>50,00</td><td>—</td><td class="expected">SEM_PRECO</td></tr>
+        <tr><td>50,00</td><td>(sem dados)</td><td>—</td><td class="expected">SEM_REFERENCIA</td></tr>
+    </table>
+
+    <p style="font-size:.85rem;color:#555;margin-top:.5rem;">
+        Limiar ATENCAO: preço até <code>lowestCompetitorPrice × 1,05</code>.
+        Acima disso: <code>ALTO</code>.
+    </p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="media">4. Cálculo de Preço Médio</h2>
+
+<div class="rule">
+    Regra: Quando a busca retorna múltiplos produtos para o mesmo nome, o sistema calcula
+    a <strong>média aritmética</strong> dos preços encontrados (até 10 no ML, até 5 nos scrapers).
+    Quando nenhum produto é encontrado, <strong>nenhum valor é exibido</strong>.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 4.1 — Mercado Livre com múltiplos resultados</div>
+
+    <table>
+        <tr><th>Produto buscado</th><th>Preços encontrados (R$)</th><th>Preço exibido (média)</th><th>Indicador</th></tr>
+        <tr><td>Termômetro Boyu</td><td>12,90 · 14,50 · 13,00</td><td class="expected">R$ 13,47</td><td class="expected">~ (ícone de média)</td></tr>
+        <tr><td>Ração Sera</td><td>89,90</td><td class="expected">R$ 89,90</td><td>— (único resultado)</td></tr>
+        <tr><td>Produto XYZ raro</td><td>(sem resultados)</td><td class="expected">— (sem exibição)</td><td>Link de busca</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 4.2 — Scraper (Petz / Cobasi / Amazon) com múltiplos preços</div>
+    <p class="step"><span class="given">Dado</span> que a busca na Petz retorna uma página com <code>N</code> preços válidos</p>
+    <p class="step"><span class="then">Então</span> o sistema coleta até <code>5</code> preços</p>
+    <p class="step"><span class="and">  E  </span> calcula e armazena a média</p>
+    <p class="step"><span class="and">  E  </span> exibe o total de resultados no tooltip da tag de preço</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="dashboard">5. Dashboard e KPIs</h2>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 5.1 — KPIs exibidos no dashboard</div>
+
+    <table>
+        <tr><th>KPI</th><th>Fonte de dados</th><th>Condição de contagem</th></tr>
+        <tr><td>Total de Produtos</td><td>Tabela <code>products</code></td><td>Todos os registros</td></tr>
+        <tr><td>Preço Competitivo</td><td>Status calculado</td><td>status = COMPETITIVO</td></tr>
+        <tr><td>Requer Atenção</td><td>Status calculado</td><td>status = ATENCAO</td></tr>
+        <tr><td>Preço Alto</td><td>Status calculado</td><td>status = ALTO</td></tr>
+        <tr><td>Sem Referência</td><td>Status calculado</td><td>status = SEM_REFERENCIA</td></tr>
+        <tr><td>Sem Preço Próprio</td><td>Status calculado</td><td>status = SEM_PRECO</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 5.2 — Tabela de produtos urgentes</div>
+    <p class="step"><span class="given">Dado</span> que existem produtos com status <code>ALTO</code></p>
+    <p class="step"><span class="then">Então</span> o dashboard exibe os <strong>10 produtos</strong> com maior diferença de preço</p>
+    <p class="step"><span class="and">  E  </span> ao clicar em "Ações", a linha expande mostrando:</p>
+
+    <table>
+        <tr><th>Seção expandida</th><th>Conteúdo</th></tr>
+        <tr><td>Preços por concorrente</td><td>Tags coloridas com ML, Petz, Cobasi, Amazon</td></tr>
+        <tr><td>Preço Sugerido (competitivo)</td><td><code>lowestCompetitorPrice × 0,97</code> — 3% abaixo</td></tr>
+        <tr><td>Preço Promocional</td><td><code>lowestCompetitorPrice × 0,93</code> — 7% abaixo (oferta)</td></tr>
+        <tr><td>Ações rápidas</td><td>Link para catálogo filtrado e link para comparativo ML</td></tr>
+    </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="comparativo">6. Página de Comparativo por Concorrente</h2>
+
+<div class="rule">
+    Regra: Ao clicar em um concorrente no dashboard, o usuário é levado à página
+    <code>/compare?competitor={NOME}</code> que exibe somente os produtos com preço
+    cadastrado para aquele concorrente.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 6.1 — Comparativo com Mercado Livre</div>
+    <p class="step"><span class="given">Dado</span> que o usuário clica em "Mercado Livre" no dashboard</p>
+    <p class="step"><span class="when">Quando</span> a página <code>/compare?competitor=MERCADO_LIVRE</code> carrega</p>
+    <p class="step"><span class="then">Então</span> a tabela exibe apenas os produtos com preço ML cadastrado</p>
+    <p class="step"><span class="and">  E  </span> cada linha mostra: Produto | Baia Aquarios | ML | Diferença | Status | Link ML</p>
+    <p class="step"><span class="and">  E  </span> preços médios de múltiplos resultados mostram o símbolo <code>~</code></p>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 6.2 — Colunas do comparativo</div>
+
+    <table>
+        <tr>
+            <th>Produto</th>
+            <th>Baia (R$)</th>
+            <th>Concorrente (R$)</th>
+            <th>Diferença</th>
+            <th>Status</th>
+        </tr>
+        <tr><td>Ração Sera 300g</td><td>89,90</td><td>75,00</td><td class="expected">+ R$ 14,90 (acima)</td><td class="not-expected">ALTO</td></tr>
+        <tr><td>Termômetro Boyu</td><td>12,50</td><td>13,47~</td><td class="expected">- R$ 0,97 (abaixo)</td><td class="expected">COMPETITIVO</td></tr>
+        <tr><td>Sal Marinho Red Sea</td><td>249,00</td><td>249,00</td><td class="expected">= Igual</td><td class="expected">IGUAL</td></tr>
+    </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="ficha">7. Ficha de Detalhes do Produto</h2>
+
+<div class="rule">
+    Regra: Ao clicar na lupa <code>🔍</code> na tabela de produtos, o sistema busca
+    as características do produto no ML usando o <code>mlItemId</code> armazenado na
+    última atualização de preços.
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 7.1 — Ficha com dados disponíveis</div>
+    <p class="step"><span class="given">Dado</span> que o produto já teve seus preços atualizados (possui <code>mlItemId</code> salvo)</p>
+    <p class="step"><span class="when">Quando</span> o usuário clica na lupa do produto</p>
+    <p class="step"><span class="then">Então</span> um modal se abre consultando <code>GET /api/products/{id}/details</code></p>
+    <p class="step"><span class="and">  E  </span> o sistema chama <code>GET https://api.mercadolibre.com/items/{mlItemId}/attributes</code></p>
+    <p class="step"><span class="and">  E  </span> exibe as características agrupadas em três seções:</p>
+
+    <table>
+        <tr><th>Seção</th><th>Exemplos de atributos</th></tr>
+        <tr><td>Características Principais</td><td>Marca, Modelo, Cor, Material, Tipo</td></tr>
+        <tr><td>Peso e Dimensões</td><td>Comprimento × Largura × Altura, Peso</td></tr>
+        <tr><td>Outros</td><td>Temperatura mínima/máxima, Tipo de pilhas, Com tela digital…</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 7.2 — Ficha sem dados (produto não atualizado)</div>
+    <p class="step"><span class="given">Dado</span> que o produto <strong>nunca</strong> teve preços buscados</p>
+    <p class="step"><span class="when">Quando</span> o usuário clica na lupa</p>
+    <p class="step"><span class="then">Então</span> o modal exibe a mensagem:</p>
+    <p class="step" style="margin-left:2rem;"><em>"Nenhuma característica encontrada. Atualize os preços do produto para obter as informações do ML."</em></p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="autenticacao">8. Autenticação e Segurança</h2>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 8.1 — Acesso sem autenticação</div>
+
+    <table>
+        <tr><th>URL acessada</th><th>Resultado esperado</th></tr>
+        <tr><td><code>/dashboard</code></td><td class="expected">Redireciona para <code>/login</code></td></tr>
+        <tr><td><code>/products</code></td><td class="expected">Redireciona para <code>/login</code></td></tr>
+        <tr><td><code>/compare?competitor=PETZ</code></td><td class="expected">Redireciona para <code>/login</code></td></tr>
+        <tr><td><code>/api/products/1/details</code></td><td class="expected">Redireciona para <code>/login</code></td></tr>
+        <tr><td><code>/login</code></td><td class="expected">Exibe a tela de login normalmente</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 8.2 — Login com credenciais corretas e incorretas</div>
+
+    <table>
+        <tr><th>Usuário</th><th>Senha</th><th>Resultado</th></tr>
+        <tr><td><code>admin</code></td><td><code>baiaaquarios@2024</code></td><td class="expected">✔ Acesso concedido — redireciona para /dashboard</td></tr>
+        <tr><td><code>gerente</code></td><td><code>gerente@2024</code></td><td class="expected">✔ Acesso concedido — redireciona para /dashboard</td></tr>
+        <tr><td><code>admin</code></td><td>senha errada</td><td class="not-expected">✘ Credenciais inválidas — permanece em /login?error</td></tr>
+        <tr><td>usuário desconhecido</td><td>qualquer</td><td class="not-expected">✘ Credenciais inválidas — permanece em /login?error</td></tr>
+    </table>
+</div>
+
+<div class="scenario">
+    <div class="scenario-title">Cenário 8.3 — Sessão e timeout</div>
+    <p class="step"><span class="given">Dado</span> que o usuário está autenticado</p>
+    <p class="step"><span class="when">Quando</span> não há atividade por <code>30 minutos</code></p>
+    <p class="step"><span class="then">Então</span> a sessão expira automaticamente</p>
+    <p class="step"><span class="and">  E  </span> o próximo acesso redireciona para <code>/login</code></p>
+    <p class="step"><span class="and">  E  </span> são permitidas no máximo <code>1 sessão simultânea</code> por usuário</p>
+</div>
+
+<footer>
+    <p>
+        <strong>Baia Aquarios</strong> — Sistema de Monitoramento de Preços &nbsp;|&nbsp;
+        Especificação BDD gerada em <strong>Abril/2026</strong> &nbsp;|&nbsp;
+        Estilo: <a href="https://concordion.org/coding/java/html/" target="_blank">Concordion HTML</a>
+    </p>
+</footer>
+
+</body>
+</html>

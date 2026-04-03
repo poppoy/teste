@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Produtos - Baia Aquarios</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --ocean-deep: #003366;
+            --ocean-mid:  #0066CC;
+            --ocean-teal: #00A896;
+        }
+        body { background: #f0f4f8; font-family: 'Segoe UI', sans-serif; }
+        .navbar { background: linear-gradient(135deg, var(--ocean-deep), var(--ocean-teal)) !important;
+                  box-shadow: 0 2px 15px rgba(0,0,0,.2); }
+
+        .card-main { background: #fff; border-radius: 16px;
+                     box-shadow: 0 4px 15px rgba(0,0,0,.05); overflow: hidden; }
+
+        /* badges de status */
+        .badge-COMPETITIVO   { background: #28a745 !important; }
+        .badge-ATENCAO       { background: #ffc107 !important; color: #333 !important; }
+        .badge-ALTO          { background: #dc3545 !important; }
+        .badge-SEM_PRECO,
+        .badge-SEM_REFERENCIA,
+        .badge-IGUAL         { background: #6c757d !important; }
+
+        /* borda colorida na linha */
+        tr.row-ALTO       > td:first-child { border-left: 4px solid #dc3545; }
+        tr.row-ATENCAO    > td:first-child { border-left: 4px solid #ffc107; }
+        tr.row-COMPETITIVO > td:first-child { border-left: 4px solid #28a745; }
+
+        /* linha sendo atualizada */
+        tr.updating-row { background: #fffbe6 !important; animation: pulse-row 1.2s infinite; }
+        @keyframes pulse-row { 0%,100% { background: #fffbe6; } 50% { background: #fff3cd; } }
+
+        /* tags dos concorrentes */
+        .c-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-size: .72rem; font-weight: 600;
+            padding: .22rem .55rem; border-radius: 6px;
+            text-decoration: none; transition: transform .15s, box-shadow .15s;
+            white-space: nowrap;
+        }
+        .c-tag:hover { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+        .c-tag-ml     { background: #ffe600; color: #333; }
+        .c-tag-amazon { background: #232f3e; color: #fff; }
+        .c-tag-petz   { background: #00a8e0; color: #fff; }
+        .c-tag-cobasi { background: #e85d04; color: #fff; }
+        .c-tag-empty  { background: #f0f0f0; color: #aaa; }
+
+        /* spinner inline */
+        .spin-cell { display: inline-flex; align-items: center; gap: 6px;
+                     font-size: .72rem; color: #888; }
+        .spin-cell .spinner-border { width: 14px; height: 14px; border-width: 2px; }
+
+        /* barra de progresso flutuante */
+        #progressBar {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
+            background: rgba(0,0,0,.85); color: #fff;
+            padding: .6rem 1.5rem; display: none;
+            align-items: center; gap: 1rem;
+        }
+        #progressBar .progress { flex: 1; height: 10px; border-radius: 5px; }
+        #progressBar .progress-bar {
+            background: linear-gradient(90deg, var(--ocean-teal), var(--ocean-mid));
+            transition: width .4s ease;
+        }
+        #progressBar.visible { display: flex !important; }
+
+        /* barra de código de barras */
+        .barcode-cell { font-family: 'Courier New', monospace; font-size: .75rem;
+                        letter-spacing: .05em; color: #555; }
+
+        .price-up   { color: #dc3545; font-weight: 700; }
+        .price-down { color: #28a745; font-weight: 700; }
+
+        .filter-bar { background: #fff; border-radius: 12px;
+                      padding: 1rem 1.5rem;
+                      box-shadow: 0 2px 8px rgba(0,0,0,.05); margin-bottom: 1.5rem; }
+
+        .stock-low { color: #dc3545; font-weight: 700; }
+        .stock-mid { color: #856404; font-weight: 600; }
+        .stock-ok  { color: #28a745; }
+    </style>
+</head>
+<body>
+
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<!-- Barra de progresso global (atualização em massa) -->
+<div id="progressBar">
+    <i class="fas fa-sync-alt fa-spin me-1"></i>
+    <span id="progressText" class="me-2 small fw-semibold">Atualizando precos...</span>
+    <div class="progress">
+        <div id="progressFill" class="progress-bar" role="progressbar" style="width:0%"></div>
+    </div>
+    <span id="progressCount" class="small" style="min-width:70px;text-align:right;">0 / 0</span>
+    <span id="currentProductName" class="small text-warning ms-2" style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+</div>
+
+<div class="container-fluid py-4 px-4">
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <!-- Cabeçalho -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0 fw-bold" style="color:var(--ocean-deep);">
+            <i class="fas fa-fish me-2" style="color:var(--ocean-teal);"></i>Catalogo de Produtos
+        </h1>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span id="updatingBadge" class="badge bg-warning text-dark" style="display:none!important;">
+                <i class="fas fa-sync-alt fa-spin me-1"></i> Atualizando...
+            </span>
+            <span class="badge bg-primary rounded-pill fs-6"
+                  th:text="${totalProducts} + ' produto(s)'"></span>
+            <!-- Botão Atualizar Todos no cabeçalho da página -->
+            <form th:action="@{/update-prices}" method="post" class="mb-0 update-all-form">
+                <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden"/>
+                <button type="submit" class="btn btn-warning btn-sm fw-semibold"
+                        onclick="return confirm('Iniciar atualizacao de todos os precos? Pode demorar alguns minutos.')">
+                    <i class="fas fa-sync me-1"></i>Atualizar Todos
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filter-bar">
+        <form method="get" action="/products" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Buscar produto</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" name="q" class="form-control"
+                           placeholder="Ex: Seachem Prime, Red Sea Salt..."
+                           th:value="${query}">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Categoria</label>
+                <select name="categoryId" class="form-select">
+                    <option value="">Todas as categorias</option>
+                    <option th:each="cat : ${categories}"
+                            th:value="${cat.id}"
+                            th:text="${cat.name}"
+                            th:selected="${cat.id == selectedCategory}">
+                    </option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="fas fa-filter me-1"></i>Filtrar
+                </button>
+                <a href="/products" class="btn btn-outline-secondary" title="Limpar filtros">
+                    <i class="fas fa-times"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Tabela principal -->
+    <div class="card-main">
+        <div class="table-responsive">
+            <table id="tblProducts" class="table table-hover align-middle mb-0" style="width:100%">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="min-width:110px;">Cod. Barras</th>
+                        <th style="min-width:220px;">Produto</th>
+                        <th>Categoria</th>
+                        <th class="text-center">Estoque</th>
+                        <th class="text-end" style="min-width:110px;">Nosso Preco</th>
+                        <th class="text-center" style="min-width:130px;">
+                            <i class="fas fa-shopping-bag me-1" style="color:#ffe600;"></i>Mercado Livre
+                        </th>
+                        <th class="text-center" style="min-width:110px;">
+                            <i class="fas fa-paw me-1" style="color:#00a8e0;"></i>Petz
+                        </th>
+                        <th class="text-center" style="min-width:110px;">
+                            <span style="color:#e85d04;">&#9632;</span> Cobasi
+                        </th>
+                        <th class="text-center" style="min-width:110px;">
+                            <i class="fab fa-amazon me-1"></i>Amazon
+                        </th>
+                        <th class="text-center" style="min-width:110px;">Menor Conc.</th>
+                        <th class="text-center" style="min-width:90px;">Diferenca</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">Acao</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="p : ${products}"
+                        th:id="${'row-' + p.id}"
+                        th:attr="data-pid=${p.id}"
+                        th:classappend="${'row-' + p.status}">
+
+                        <!-- Codigo de barras -->
+                        <td class="barcode-cell">
+                            <span th:if="${p.barcode != null and !#strings.isEmpty(p.barcode)}"
+                                  th:text="${p.barcode}"></span>
+                            <span th:unless="${p.barcode != null and !#strings.isEmpty(p.barcode)}"
+                                  class="text-muted small fst-italic">—</span>
+                        </td>
+
+                        <!-- Nome -->
+                        <td class="fw-semibold" th:text="${p.name}"></td>
+
+                        <!-- Categoria -->
+                        <td>
+                            <span class="badge rounded-pill" style="background:var(--ocean-mid);"
+                                  th:text="${p.category != null ? p.category.name : 'N/A'}"></span>
+                        </td>
+
+                        <!-- Estoque -->
+                        <td class="text-center">
+                            <span th:if="${p.stock != null}"
+                                  th:classappend="${p.stock <= 2 ? 'stock-low' : (p.stock <= 5 ? 'stock-mid' : 'stock-ok')}"
+                                  th:text="${p.stock}"></span>
+                            <span th:unless="${p.stock != null}" class="text-muted">—</span>
+                        </td>
+
+                        <!-- Nosso preco -->
+                        <td class="text-end fw-bold" style="color:var(--ocean-deep);">
+                            <span th:if="${p.ourPrice != null}"
+                                  th:text="${'R$ ' + #numbers.formatDecimal(p.ourPrice,1,'POINT',2,'COMMA')}"></span>
+                            <span th:unless="${p.ourPrice != null}" class="text-muted small fst-italic">sem preco</span>
+                        </td>
+
+                        <!-- Mercado Livre -->
+                        <td class="text-center" th:id="${'ml-' + p.id}">
+                            <th:block th:if="${p.mercadoLivre != null}">
+                                <a th:href="${p.mercadoLivre.productUrl}" target="_blank"
+                                   th:class="${p.mercadoLivre.price != null ? 'c-tag c-tag-ml' : 'c-tag c-tag-empty'}"
+                                   th:title="${p.mercadoLivre.itemCount != null and p.mercadoLivre.itemCount > 1 ? 'Média de ' + p.mercadoLivre.itemCount + ' resultados' : (p.mercadoLivre.foundProductName ?: 'Ver ML')}">
+                                    <span th:if="${p.mercadoLivre.price != null}"
+                                          th:text="${'R$ ' + #numbers.formatDecimal(p.mercadoLivre.price,1,'POINT',2,'COMMA')}"></span>
+                                    <span th:if="${p.mercadoLivre.price != null and p.mercadoLivre.itemCount != null and p.mercadoLivre.itemCount > 1}"
+                                          class="ms-1" style="font-size:.6rem;opacity:.7;" title="Preço médio">~</span>
+                                    <span th:unless="${p.mercadoLivre.price != null}">Ver ML</span>
+                                    <i class="fas fa-external-link-alt" style="font-size:.6rem;"></i>
+                                </a>
+                            </th:block>
+                            <span th:unless="${p.mercadoLivre != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Petz -->
+                        <td class="text-center" th:id="${'petz-' + p.id}">
+                            <th:block th:if="${p.petz != null}">
+                                <a th:href="${p.petz.productUrl}" target="_blank"
+                                   th:class="${p.petz.price != null ? 'c-tag c-tag-petz' : 'c-tag c-tag-empty'}"
+                                   th:title="${p.petz.foundProductName}">
+                                    <span th:if="${p.petz.price != null}"
+                                          th:text="${'R$ ' + #numbers.formatDecimal(p.petz.price,1,'POINT',2,'COMMA')}"></span>
+                                    <span th:unless="${p.petz.price != null}">Buscar</span>
+                                    <i class="fas fa-external-link-alt" style="font-size:.6rem;"></i>
+                                </a>
+                            </th:block>
+                            <span th:unless="${p.petz != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Cobasi -->
+                        <td class="text-center" th:id="${'cobasi-' + p.id}">
+                            <th:block th:if="${p.cobasi != null}">
+                                <a th:href="${p.cobasi.productUrl}" target="_blank"
+                                   th:class="${p.cobasi.price != null ? 'c-tag c-tag-cobasi' : 'c-tag c-tag-empty'}"
+                                   th:title="${p.cobasi.foundProductName}">
+                                    <span th:if="${p.cobasi.price != null}"
+                                          th:text="${'R$ ' + #numbers.formatDecimal(p.cobasi.price,1,'POINT',2,'COMMA')}"></span>
+                                    <span th:unless="${p.cobasi.price != null}">Buscar</span>
+                                    <i class="fas fa-external-link-alt" style="font-size:.6rem;"></i>
+                                </a>
+                            </th:block>
+                            <span th:unless="${p.cobasi != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Amazon -->
+                        <td class="text-center" th:id="${'amazon-' + p.id}">
+                            <th:block th:if="${p.amazon != null}">
+                                <a th:href="${p.amazon.productUrl}" target="_blank"
+                                   th:class="${p.amazon.price != null ? 'c-tag c-tag-amazon' : 'c-tag c-tag-empty'}"
+                                   th:title="${p.amazon.foundProductName}">
+                                    <span th:if="${p.amazon.price != null}"
+                                          th:text="${'R$ ' + #numbers.formatDecimal(p.amazon.price,1,'POINT',2,'COMMA')}"></span>
+                                    <span th:unless="${p.amazon.price != null}">Buscar</span>
+                                    <i class="fas fa-external-link-alt" style="font-size:.6rem;"></i>
+                                </a>
+                            </th:block>
+                            <span th:unless="${p.amazon != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Menor concorrente -->
+                        <td class="text-center fw-semibold">
+                            <span th:if="${p.lowest != null}"
+                                  th:text="${'R$ ' + #numbers.formatDecimal(p.lowest,1,'POINT',2,'COMMA')}"></span>
+                            <span th:unless="${p.lowest != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Diferenca -->
+                        <td class="text-center">
+                            <th:block th:if="${p.priceDiff != null}">
+                                <span th:if="${p.aboveMarket}" class="price-up"
+                                      th:text="${'+ R$ ' + #numbers.formatDecimal(p.priceDiff,1,'POINT',2,'COMMA')}"></span>
+                                <span th:unless="${p.aboveMarket}" class="price-down"
+                                      th:text="${'- R$ ' + #numbers.formatDecimal(p.priceDiff.abs(),1,'POINT',2,'COMMA')}"></span>
+                            </th:block>
+                            <span th:unless="${p.priceDiff != null}" class="text-muted small">—</span>
+                        </td>
+
+                        <!-- Status -->
+                        <td class="text-center">
+                            <span class="badge rounded-pill"
+                                  th:classappend="${'badge-' + p.status}"
+                                  th:text="${p.status.replace('_',' ')}"></span>
+                        </td>
+
+                        <!-- Acao -->
+                        <td class="text-center">
+                            <div class="d-flex gap-1 justify-content-center">
+                                <button class="btn btn-sm btn-outline-info"
+                                        th:attr="onclick=${'openDetails(' + p.id + ', \'' + #strings.escapeXml(p.name) + '\')'}"
+                                        title="Ficha do produto">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                                <form th:action="@{/products/{id}/update-price(id=${p.id})}"
+                                      method="post" class="d-inline update-form"
+                                      th:attr="data-pid=${p.id}">
+                                    <input th:name="${_csrf.parameterName}"
+                                           th:value="${_csrf.token}" type="hidden"/>
+                                    <button type="submit"
+                                            th:id="${'btn-' + p.id}"
+                                            class="btn btn-sm btn-outline-primary"
+                                            title="Atualizar precos deste produto">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <tr th:if="${#lists.isEmpty(products)}">
+                        <td colspan="13" class="text-center py-5 text-muted">
+                            <i class="fas fa-fish fa-2x mb-2 d-block" style="color:var(--ocean-teal);"></i>
+                            Nenhum produto encontrado.<br>
+                            <span class="small">Importe a planilha Excel para comecar.</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-3 text-muted small">
+        <i class="fas fa-info-circle me-1"></i>
+        <strong>Legenda:</strong>
+        <span class="badge badge-COMPETITIVO ms-2">Competitivo</span> abaixo dos concorrentes &nbsp;|&nbsp;
+        <span class="badge badge-ATENCAO">Atencao</span> ate 5% acima &nbsp;|&nbsp;
+        <span class="badge badge-ALTO">Alto</span> mais de 5% acima do menor &nbsp;|&nbsp;
+        <span class="price-up">+ R$</span> quanto esta cobrando a mais
+    </div>
+</div>
+
+<!-- Modal de detalhes do produto -->
+<div class="modal fade" id="productDetailsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg,#003366,#00A896); color:white;">
+                <h5 class="modal-title">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <span id="modalProductName">Ficha do Produto</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 text-muted small">Buscando caracteristicas no Mercado Livre...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: importModal}"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+<script>
+$(document).ready(function () {
+
+    // ──────────────────────────────────────────────
+    // DataTable
+    // ──────────────────────────────────────────────
+    $('#tblProducts').DataTable({
+        pageLength: 25,
+        order: [[11, 'desc']],   // coluna Status
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/pt-BR.json' },
+        columnDefs: [{ orderable: false, targets: [12] }]
+    });
+
+    // ──────────────────────────────────────────────
+    // Spinner inline ao clicar em atualizar linha
+    // ──────────────────────────────────────────────
+    const spinnerHtml =
+        '<span class="spin-cell">' +
+        '<span class="spinner-border text-warning"></span>buscando...</span>';
+
+    $('.update-form').on('submit', function () {
+        const pid = $(this).data('pid');
+        markRowUpdating(pid);
+    });
+
+    function markRowUpdating(pid) {
+        const row = $('#row-' + pid);
+        row.addClass('updating-row');
+        // Mostra spinners nas celulas dos concorrentes
+        ['ml','petz','cobasi','amazon'].forEach(function(c){
+            $('#' + c + '-' + pid).html(spinnerHtml);
+        });
+        // Desabilita o botao da linha
+        $('#btn-' + pid).prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+    }
+
+    // ──────────────────────────────────────────────
+    // Polling de status  (a cada 1.5s)
+    // ──────────────────────────────────────────────
+    let pollInterval = null;
+    let wasRunning   = false;
+
+    function startPolling() {
+        if (pollInterval) return;
+        pollInterval = setInterval(pollStatus, 1500);
+    }
+
+    function stopPolling() {
+        if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    }
+
+    function pollStatus() {
+        $.getJSON('/api/update-status', function (s) {
+
+            if (s.running) {
+                wasRunning = true;
+
+                // Barra de progresso flutuante
+                const bar = document.getElementById('progressBar');
+                bar.classList.add('visible');
+                document.getElementById('progressFill').style.width = s.percent + '%';
+                document.getElementById('progressCount').textContent = s.completed + ' / ' + s.total;
+                document.getElementById('currentProductName').textContent = s.currentProduct || '';
+
+                // Badge no cabeçalho
+                document.getElementById('updatingBadge').style.display = 'inline-block';
+
+                // Marca linhas que estao sendo atualizadas agora
+                (s.updatingIds || []).forEach(function (pid) {
+                    markRowUpdating(pid);
+                });
+
+            } else {
+                // Atualizacao terminou
+                document.getElementById('progressBar').classList.remove('visible');
+                document.getElementById('updatingBadge').style.display = 'none';
+
+                if (wasRunning) {
+                    wasRunning = false;
+                    stopPolling();
+                    // Recarrega a pagina para mostrar os novos precos
+                    setTimeout(function () { window.location.reload(); }, 800);
+                }
+            }
+        }).fail(function() { /* ignora erros de rede no poll */ });
+    }
+
+    // Inicia polling logo que a pagina carrega (captura atualizacoes ja em andamento)
+    startPolling();
+
+    // ──────────────────────────────────────────────
+    // Modal de detalhes do produto (ficha ML)
+    // ──────────────────────────────────────────────
+    window.openDetails = function(pid, name) {
+        document.getElementById('modalProductName').textContent = name;
+        document.getElementById('modalBody').innerHTML =
+            '<div class="text-center py-4">' +
+            '<div class="spinner-border text-primary" role="status"></div>' +
+            '<p class="mt-2 text-muted small">Buscando caracteristicas no Mercado Livre...</p>' +
+            '</div>';
+        var modal = new bootstrap.Modal(document.getElementById('productDetailsModal'));
+        modal.show();
+
+        $.getJSON('/api/products/' + pid + '/details', function(data) {
+            var attrs = data.attributes || [];
+            if (attrs.length === 0) {
+                document.getElementById('modalBody').innerHTML =
+                    '<div class="alert alert-info m-3">' +
+                    '<i class="fas fa-info-circle me-2"></i>' +
+                    'Nenhuma caracteristica encontrada. Atualize os precos do produto para obter as informacoes do ML.' +
+                    '</div>';
+                return;
+            }
+
+            // Separa as características em grupos (principais e outros)
+            var mainAttrs   = ['Marca','Modelo','Cor','Material','Tipo'];
+            var physicalAttrs = ['Comprimento','Largura','Altura','Peso','Comprimento x Largura x Altura'];
+
+            var mainRows = attrs.filter(a => mainAttrs.some(m => a.name.toLowerCase().includes(m.toLowerCase())));
+            var physRows = attrs.filter(a => physicalAttrs.some(m => a.name.toLowerCase().includes(m.toLowerCase())));
+            var otherRows = attrs.filter(a =>
+                !mainRows.includes(a) && !physRows.includes(a)
+            );
+
+            function buildTable(rows, title, iconClass) {
+                if (rows.length === 0) return '';
+                var html = '<h6 class="fw-semibold mt-3 mb-2" style="color:#003366;">' +
+                           '<i class="' + iconClass + ' me-2"></i>' + title + '</h6>' +
+                           '<table class="table table-sm table-bordered mb-0"><tbody>';
+                rows.forEach(function(a) {
+                    html += '<tr><td class="text-muted fw-semibold" style="width:45%">' +
+                            escHtml(a.name) + '</td><td>' + escHtml(a.value) + '</td></tr>';
+                });
+                html += '</tbody></table>';
+                return html;
+            }
+
+            var html = '<div class="p-2">' +
+                buildTable(mainRows,  'Caracteristicas Principais', 'fas fa-star') +
+                buildTable(physRows,  'Peso e Dimensoes',            'fas fa-ruler-combined') +
+                buildTable(otherRows, 'Outros',                      'fas fa-list') +
+                '</div>';
+
+            document.getElementById('modalBody').innerHTML = html;
+        }).fail(function() {
+            document.getElementById('modalBody').innerHTML =
+                '<div class="alert alert-danger m-3">' +
+                '<i class="fas fa-exclamation-triangle me-2"></i>Erro ao buscar dados. Tente novamente.' +
+                '</div>';
+        });
+    };
+
+    function escHtml(str) {
+        return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // Ao clicar em "Atualizar Todos" (navbar), inicia polling imediatamente
+    document.querySelectorAll('form[action="/update-prices"]').forEach(function (f) {
+        f.addEventListener('submit', function () {
+            wasRunning = true;
+            startPolling();
+        });
+    });
+});
+</script>
+</body>
+</html>

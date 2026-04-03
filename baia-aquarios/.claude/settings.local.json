@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn spring-boot:run)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8080)",
+      "Bash(mvn compile:*)",
+      "Bash(mvn clean:*)"
+    ]
+  }
+}
